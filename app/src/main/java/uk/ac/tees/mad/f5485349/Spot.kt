@@ -8,7 +8,6 @@ data class Spot(
     val description: String
 )
 
-/** Sprint 1: hard-coded data. Later sprints: web service + Room cache behind this class. */
 object SpotRepository {
     private val spots = listOf(
         Spot(1, "Library Quiet Floor", "Main Library, Level 3", "Silent", "Individual desks, power sockets."),
