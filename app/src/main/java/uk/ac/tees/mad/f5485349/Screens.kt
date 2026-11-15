@@ -25,20 +25,33 @@ fun SplashScreen(onFinished: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onSpotClick: (Int) -> Unit, onFavourites: () -> Unit) {
+fun HomeScreen(
+    favouriteIds: Set<Int>,
+    onSpotClick: (Int) -> Unit,
+    onFavourites: () -> Unit
+) {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("Study Spots") },
-            actions = { TextButton(onClick = onFavourites) { Text("Favourites") } }
+            actions = { TextButton(onClick = onFavourites) { Text("Favourites (${favouriteIds.size})") } }
         )
     }) { padding ->
-        LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(
+            Modifier.padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             items(SpotRepository.getAll()) { spot ->
                 Card(Modifier.fillMaxWidth().clickable { onSpotClick(spot.id) }) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(spot.name, style = MaterialTheme.typography.titleMedium)
-                        Text("${spot.location} • ${spot.noiseLevel}")
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(spot.name, style = MaterialTheme.typography.titleMedium)
+                            Text("${spot.location} • ${spot.noiseLevel}")
+                        }
+                        if (spot.id in favouriteIds) {
+                            Text("♥", style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }
@@ -48,11 +61,18 @@ fun HomeScreen(onSpotClick: (Int) -> Unit, onFavourites: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(spotId: Int, onBack: () -> Unit) {
+fun DetailScreen(
+    spotId: Int,
+    isFavourite: Boolean,
+    onToggleFavourite: (Spot) -> Unit,
+    onBack: () -> Unit
+) {
     val spot = SpotRepository.getById(spotId)
     Scaffold(topBar = {
-        TopAppBar(title = { Text(spot?.name ?: "Not found") },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } })
+        TopAppBar(
+            title = { Text(spot?.name ?: "Not found") },
+            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }
+        )
     }) { padding ->
         Column(Modifier.padding(padding).padding(16.dp)) {
             if (spot == null) {
@@ -62,6 +82,10 @@ fun DetailScreen(spotId: Int, onBack: () -> Unit) {
                 Text("Noise level: ${spot.noiseLevel}")
                 Spacer(Modifier.height(8.dp))
                 Text(spot.description)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { onToggleFavourite(spot) }) {
+                    Text(if (isFavourite) "Remove from favourites" else "Save to favourites")
+                }
             }
         }
     }
@@ -69,13 +93,40 @@ fun DetailScreen(spotId: Int, onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FavouritesScreen(onBack: () -> Unit) {
+fun FavouritesScreen(
+    favourites: List<FavouriteSpot>,
+    onSpotClick: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    onBack: () -> Unit
+) {
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Favourites") },
-            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } })
+        TopAppBar(
+            title = { Text("Favourites") },
+            navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }
+        )
     }) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Coming in a later sprint (Room database)")
+        if (favourites.isEmpty()) {
+            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("No favourites yet. Open a spot and tap Save.")
+            }
+        } else {
+            LazyColumn(
+                Modifier.padding(padding),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(favourites, key = { it.spotId }) { fav ->
+                    Card(Modifier.fillMaxWidth().clickable { onSpotClick(fav.spotId) }) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(fav.name, style = MaterialTheme.typography.titleMedium)
+                                Text("${fav.location} • ${fav.noiseLevel}")
+                            }
+                            TextButton(onClick = { onRemove(fav.spotId) }) { Text("Remove") }
+                        }
+                    }
+                }
+            }
         }
     }
 }
