@@ -26,6 +26,9 @@ fun SplashScreen(onFinished: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
+    spots: List<Spot>,
+    loadState: LoadState,
+    onRetry: () -> Unit,
     favouriteIds: Set<Int>,
     onSpotClick: (Int) -> Unit,
     onFavourites: () -> Unit
@@ -36,21 +39,45 @@ fun HomeScreen(
             actions = { TextButton(onClick = onFavourites) { Text("Favourites (${favouriteIds.size})") } }
         )
     }) { padding ->
-        LazyColumn(
-            Modifier.padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(SpotRepository.getAll()) { spot ->
-                Card(Modifier.fillMaxWidth().clickable { onSpotClick(spot.id) }) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(spot.name, style = MaterialTheme.typography.titleMedium)
-                            Text("${spot.location} • ${spot.noiseLevel}")
-                        }
-                        if (spot.id in favouriteIds) {
-                            Text("♥", style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.primary)
+        Column(Modifier.padding(padding)) {
+            when (loadState) {
+                LoadState.LOADING -> Row(
+                    Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Loading spots...")
+                }
+                LoadState.OFFLINE -> Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Offline - showing sample data", Modifier.weight(1f))
+                    TextButton(onClick = onRetry) { Text("Retry") }
+                }
+                LoadState.ONLINE -> Text(
+                    "Loaded from web service",
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            LazyColumn(
+                Modifier.weight(1f),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(spots) { spot ->
+                    Card(Modifier.fillMaxWidth().clickable { onSpotClick(spot.id) }) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(spot.name, style = MaterialTheme.typography.titleMedium)
+                                Text("${spot.location} • ${spot.noiseLevel}")
+                            }
+                            if (spot.id in favouriteIds) {
+                                Text("♥", style = MaterialTheme.typography.titleLarge,
+                                    color = MaterialTheme.colorScheme.primary)
+                            }
                         }
                     }
                 }
@@ -63,11 +90,12 @@ fun HomeScreen(
 @Composable
 fun DetailScreen(
     spotId: Int,
+    spots: List<Spot>,
     isFavourite: Boolean,
     onToggleFavourite: (Spot) -> Unit,
     onBack: () -> Unit
 ) {
-    val spot = SpotRepository.getById(spotId)
+    val spot = spots.find { it.id == spotId }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(spot?.name ?: "Not found") },
