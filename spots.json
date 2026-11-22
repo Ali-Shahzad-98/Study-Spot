@@ -1,0 +1,7 @@
+[
+  {"id":1,"name":"Library Quiet Floor","location":"Main Library, Level 3","noiseLevel":"Silent","description":"Individual desks, power sockets."},
+  {"id":2,"name":"Student Hub Cafe","location":"Student Hub","noiseLevel":"Loud","description":"Good for group work and coffee."},
+  {"id":3,"name":"Science Atrium","location":"Science Building","noiseLevel":"Moderate","description":"Bright, open space with tables."},
+  {"id":4,"name":"Computer Lab B","location":"Business Building","noiseLevel":"Quiet","description":"PCs available, bookable."},
+  {"id":5,"name":"Graduate Reading Room","location":"Library, Level 1","noiseLevel":"Silent","description":"Loaded from the web service."}
+]
