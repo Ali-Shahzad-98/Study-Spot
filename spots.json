@@ -1,7 +1,7 @@
 [
-  {"id":1,"name":"Library Quiet Floor","location":"Main Library, Level 3","noiseLevel":"Silent","description":"Individual desks, power sockets."},
-  {"id":2,"name":"Student Hub Cafe","location":"Student Hub","noiseLevel":"Loud","description":"Good for group work and coffee."},
-  {"id":3,"name":"Science Atrium","location":"Science Building","noiseLevel":"Moderate","description":"Bright, open space with tables."},
-  {"id":4,"name":"Computer Lab B","location":"Business Building","noiseLevel":"Quiet","description":"PCs available, bookable."},
-  {"id":5,"name":"Graduate Reading Room","location":"Library, Level 1","noiseLevel":"Silent","description":"Loaded from the web service."}
+  {"id":1,"name":"Library Quiet Floor","location":"Main Library, Level 3","noiseLevel":"Silent","description":"Individual desks, power sockets.","latitude":54.5716,"longitude":-1.2340},
+  {"id":2,"name":"Student Hub Cafe","location":"Student Hub","noiseLevel":"Loud","description":"Good for group work and coffee.","latitude":54.5710,"longitude":-1.2352},
+  {"id":3,"name":"Science Atrium","location":"Science Building","noiseLevel":"Moderate","description":"Bright, open space with tables.","latitude":54.5722,"longitude":-1.2360},
+  {"id":4,"name":"Computer Lab B","location":"Business Building","noiseLevel":"Quiet","description":"PCs available, bookable.","latitude":54.5705,"longitude":-1.2330},
+  {"id":5,"name":"Graduate Reading Room","location":"Library, Level 1","noiseLevel":"Silent","description":"Loaded from the web service.","latitude":54.5715,"longitude":-1.2338}
 ]
