@@ -1,6 +1,14 @@
 package uk.ac.tees.mad.f5485349
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,6 +35,8 @@ fun AppNavHost() {
     val spotsVm: SpotsViewModel = viewModel()
     val spots by spotsVm.spots.collectAsState()
     val loadState by spotsVm.state.collectAsState()
+    val userLocation by spotsVm.userLocation.collectAsState()
+    val locationStatus by spotsVm.locationStatus.collectAsState()
 
     NavHost(navController = nav, startDestination = Routes.SPLASH) {
         composable(Routes.SPLASH) {
@@ -35,10 +45,31 @@ fun AppNavHost() {
             })
         }
         composable(Routes.HOME) {
+            val context = LocalContext.current
+            val permissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                if (granted) findLocation(context, spotsVm)
+                else spotsVm.setLocationStatus(LocationStatus.DENIED)
+            }
+            // If the permission was already given earlier, use it without asking again.
+            LaunchedEffect(Unit) {
+                if (locationStatus == LocationStatus.NOT_ASKED &&
+                    ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+                ) findLocation(context, spotsVm)
+            }
             HomeScreen(
                 spots = spots,
                 loadState = loadState,
                 onRetry = { spotsVm.load() },
+                userLocation = userLocation,
+                locationStatus = locationStatus,
+                onAllowLocation = {
+                    permissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                },
+                onSkipLocation = { spotsVm.setLocationStatus(LocationStatus.DENIED) },
                 favouriteIds = favourites.map { it.spotId }.toSet(),
                 onSpotClick = { nav.navigate(Routes.detail(it)) },
                 onFavourites = { nav.navigate(Routes.FAVOURITES) }
@@ -67,4 +98,13 @@ fun AppNavHost() {
             )
         }
     }
+}
+
+private fun findLocation(context: Context, vm: SpotsViewModel) {
+    vm.setLocationStatus(LocationStatus.FINDING)
+    fetchLocation(
+        context,
+        onResult = { lat, lon -> vm.setLocation(lat, lon) },
+        onFail = { vm.setLocationStatus(LocationStatus.UNAVAILABLE) }
+    )
 }

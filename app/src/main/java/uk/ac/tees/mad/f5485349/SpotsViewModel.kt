@@ -9,12 +9,19 @@ import kotlinx.coroutines.launch
 enum class LoadState { LOADING, ONLINE, OFFLINE }
 
 class SpotsViewModel : ViewModel() {
-    // Starting with the sample data so the list is never empty.
+    // Starts with the sample data so the list is never empty.
     private val _spots = MutableStateFlow(SpotRepository.getAll())
     val spots: StateFlow<List<Spot>> = _spots
 
     private val _state = MutableStateFlow(LoadState.LOADING)
     val state: StateFlow<LoadState> = _state
+
+    // Sprint 4: the user's location. Kept in memory only, never stored or sent.
+    private val _userLocation = MutableStateFlow<Pair<Double, Double>?>(null)
+    val userLocation: StateFlow<Pair<Double, Double>?> = _userLocation
+
+    private val _locationStatus = MutableStateFlow(LocationStatus.NOT_ASKED)
+    val locationStatus: StateFlow<LocationStatus> = _locationStatus
 
     init { load() }
 
@@ -32,5 +39,12 @@ class SpotsViewModel : ViewModel() {
                 _state.value = LoadState.OFFLINE
             }
         }
+    }
+
+    fun setLocationStatus(status: LocationStatus) { _locationStatus.value = status }
+
+    fun setLocation(lat: Double, lon: Double) {
+        _userLocation.value = lat to lon
+        _locationStatus.value = LocationStatus.OK
     }
 }
