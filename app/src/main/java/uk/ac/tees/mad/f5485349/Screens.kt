@@ -1,5 +1,9 @@
 package uk.ac.tees.mad.f5485349
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -7,6 +11,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,6 +39,10 @@ fun HomeScreen(
     spots: List<Spot>,
     loadState: LoadState,
     onRetry: () -> Unit,
+    userLocation: Pair<Double, Double>?,
+    locationStatus: LocationStatus,
+    onAllowLocation: () -> Unit,
+    onSkipLocation: () -> Unit,
     favouriteIds: Set<Int>,
     onSpotClick: (Int) -> Unit,
     onFavourites: () -> Unit
@@ -62,17 +76,60 @@ fun HomeScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+            when (locationStatus) {
+                LocationStatus.NOT_ASKED -> Card(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Show spots near you?", style = MaterialTheme.typography.titleMedium)
+                        Text("StudySpot uses your approximate location only to sort the list by distance. It stays on your phone and is never stored or sent.")
+                        Row {
+                            TextButton(onClick = onAllowLocation) { Text("Allow") }
+                            TextButton(onClick = onSkipLocation) { Text("Not now") }
+                        }
+                    }
+                }
+                LocationStatus.FINDING -> Text("Finding your location...", Modifier.padding(horizontal = 16.dp))
+                LocationStatus.OK -> Text(
+                    "Sorted by distance from you",
+                    Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                LocationStatus.DENIED -> Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Location off - showing all spots", Modifier.weight(1f))
+                    TextButton(onClick = onAllowLocation) { Text("Turn on") }
+                }
+                LocationStatus.UNAVAILABLE -> Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Could not get your location", Modifier.weight(1f))
+                    TextButton(onClick = onAllowLocation) { Text("Try again") }
+                }
+            }
+            // Pair each spot with its distance (if known) and sort by nearest.
+            val rows = spots
+                .map { spot -> spot to userLocation?.let { distanceToSpot(spot, it.first, it.second) } }
+                .let { list -> if (userLocation == null) list else list.sortedBy { it.second ?: Double.MAX_VALUE } }
             LazyColumn(
                 Modifier.weight(1f),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(spots) { spot ->
+                items(rows) { (spot, distance) ->
                     Card(Modifier.fillMaxWidth().clickable { onSpotClick(spot.id) }) {
                         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(spot.name, style = MaterialTheme.typography.titleMedium)
                                 Text("${spot.location} • ${spot.noiseLevel}")
+                                if (distance != null) {
+                                    Text(
+                                        "${formatDistance(distance)} away",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
                             if (spot.id in favouriteIds) {
                                 Text("♥", style = MaterialTheme.typography.titleLarge,
@@ -96,6 +153,12 @@ fun DetailScreen(
     onBack: () -> Unit
 ) {
     val spot = spots.find { it.id == spotId }
+    // Photo is kept in memory only (not saved), so no storage or camera permission is needed.
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var cameraError by remember { mutableStateOf(false) }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap -> if (bitmap != null) photo = bitmap }
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(spot?.name ?: "Not found") },
@@ -113,6 +176,25 @@ fun DetailScreen(
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { onToggleFavourite(spot) }) {
                     Text(if (isFavourite) "Remove from favourites" else "Save to favourites")
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = {
+                    try {
+                        cameraError = false
+                        cameraLauncher.launch(null)
+                    } catch (e: Exception) {
+                        cameraError = true // no camera app on this device
+                    }
+                }) { Text("Take a photo of this spot") }
+                if (cameraError) Text("No camera app available on this device.")
+                photo?.let { bmp ->
+                    Spacer(Modifier.height(12.dp))
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = "Photo of ${spot.name}",
+                        modifier = Modifier.fillMaxWidth().height(220.dp),
+                        contentScale = ContentScale.Fit
+                    )
                 }
             }
         }
