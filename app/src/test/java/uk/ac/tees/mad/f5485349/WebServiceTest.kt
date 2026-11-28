@@ -21,4 +21,16 @@ class WebServiceTest {
 
     @Test(expected = JSONException::class)
     fun parseSpots_brokenJson_throws() { parseSpots("not json") }
+
+    @Test fun parseSpots_readsCoordinates() {
+        val json = """[{"id":1,"name":"A","location":"L","noiseLevel":"Silent","description":"d","latitude":54.5,"longitude":-1.2}]"""
+        val spot = parseSpots(json)[0]
+        assertEquals(54.5, spot.latitude!!, 0.0001)
+        assertEquals(-1.2, spot.longitude!!, 0.0001)
+    }
+
+    @Test fun parseSpots_missingCoordinates_areNull() {
+        val spot = parseSpots(sample)[0]
+        assertEquals(null, spot.latitude)
+    }
 }
