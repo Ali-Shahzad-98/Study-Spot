@@ -7,11 +7,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 
-
+// HTTPS only. The repo must be public for this address to work.
 const val SPOTS_URL =
     "https://raw.githubusercontent.com/Ali-Shahzad-98/Study-Spot/main/spots.json"
 
-
+/** Turns the JSON text into a list of spots. Throws if the JSON is broken. */
 fun parseSpots(json: String): List<Spot> {
     val arr = JSONArray(json)
     return List(arr.length()) { i ->
@@ -21,7 +21,9 @@ fun parseSpots(json: String): List<Spot> {
             name = o.getString("name"),
             location = o.getString("location"),
             noiseLevel = o.getString("noiseLevel"),
-            description = o.getString("description")
+            description = o.getString("description"),
+            latitude = if (o.has("latitude")) o.getDouble("latitude") else null,
+            longitude = if (o.has("longitude")) o.getDouble("longitude") else null
         )
     }
 }
