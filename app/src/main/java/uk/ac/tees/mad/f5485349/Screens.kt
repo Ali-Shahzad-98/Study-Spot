@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +21,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -30,6 +34,62 @@ fun SplashScreen(onFinished: () -> Unit) {
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text("StudySpot", style = MaterialTheme.typography.displayMedium)
+    }
+}
+
+@Composable
+private fun LoadStatusRow(loadState: LoadState, onRetry: () -> Unit) {
+    when (loadState) {
+        LoadState.LOADING -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(12.dp))
+            Text("Loading spots...")
+        }
+        LoadState.ONLINE -> Text(
+            "Loaded from web service",
+            style = MaterialTheme.typography.bodySmall
+        )
+        LoadState.CACHED -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Offline - showing saved spots", Modifier.weight(1f))
+            TextButton(onClick = onRetry) { Text("Retry") }
+        }
+        LoadState.OFFLINE -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Offline - showing sample data", Modifier.weight(1f))
+            TextButton(onClick = onRetry) { Text("Retry") }
+        }
+    }
+}
+
+@Composable
+private fun LocationStatusRow(
+    status: LocationStatus,
+    onAllow: () -> Unit,
+    onSkip: () -> Unit
+) {
+    when (status) {
+        LocationStatus.NOT_ASKED -> Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Show spots near you?", style = MaterialTheme.typography.titleMedium)
+                Text("StudySpot uses your approximate location only to sort the list by distance. It stays on your phone and is never stored or sent.")
+                Row {
+                    TextButton(onClick = onAllow) { Text("Allow") }
+                    TextButton(onClick = onSkip) { Text("Not now") }
+                }
+            }
+        }
+        LocationStatus.FINDING -> Text("Finding your location...")
+        LocationStatus.OK -> Text(
+            "Sorted by distance from you",
+            style = MaterialTheme.typography.bodySmall
+        )
+        LocationStatus.DENIED -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Location off - showing all spots", Modifier.weight(1f))
+            TextButton(onClick = onAllow) { Text("Turn on") }
+        }
+        LocationStatus.UNAVAILABLE -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Could not get your location", Modifier.weight(1f))
+            TextButton(onClick = onAllow) { Text("Try again") }
+        }
     }
 }
 
@@ -53,88 +113,40 @@ fun HomeScreen(
             actions = { TextButton(onClick = onFavourites) { Text("Favourites (${favouriteIds.size})") } }
         )
     }) { padding ->
-        Column(Modifier.padding(padding)) {
-            when (loadState) {
-                LoadState.LOADING -> Row(
-                    Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Loading spots...")
-                }
-                LoadState.OFFLINE -> Row(
-                    Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Offline - showing sample data", Modifier.weight(1f))
-                    TextButton(onClick = onRetry) { Text("Retry") }
-                }
-                LoadState.ONLINE -> Text(
-                    "Loaded from web service",
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-            when (locationStatus) {
-                LocationStatus.NOT_ASKED -> Card(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Show spots near you?", style = MaterialTheme.typography.titleMedium)
-                        Text("StudySpot uses your approximate location only to sort the list by distance. It stays on your phone and is never stored or sent.")
-                        Row {
-                            TextButton(onClick = onAllowLocation) { Text("Allow") }
-                            TextButton(onClick = onSkipLocation) { Text("Not now") }
+        // Pair each spot with its distance (if known) and sort by nearest.
+        val rows = spots
+            .map { spot -> spot to userLocation?.let { distanceToSpot(spot, it.first, it.second) } }
+            .let { list -> if (userLocation == null) list else list.sortedBy { it.second ?: Double.MAX_VALUE } }
+
+        // Everything is inside one LazyColumn, so the whole screen scrolls (works in landscape).
+        LazyColumn(
+            Modifier.padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item { LoadStatusRow(loadState, onRetry) }
+            item { LocationStatusRow(locationStatus, onAllowLocation, onSkipLocation) }
+            items(rows) { (spot, distance) ->
+                Card(Modifier.fillMaxWidth().clickable { onSpotClick(spot.id) }) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(spot.name, style = MaterialTheme.typography.titleMedium)
+                            Text("${spot.location} • ${spot.noiseLevel}")
+                            if (distance != null) {
+                                Text(
+                                    "${formatDistance(distance)} away",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
-                    }
-                }
-                LocationStatus.FINDING -> Text("Finding your location...", Modifier.padding(horizontal = 16.dp))
-                LocationStatus.OK -> Text(
-                    "Sorted by distance from you",
-                    Modifier.padding(horizontal = 16.dp),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                LocationStatus.DENIED -> Row(
-                    Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Location off - showing all spots", Modifier.weight(1f))
-                    TextButton(onClick = onAllowLocation) { Text("Turn on") }
-                }
-                LocationStatus.UNAVAILABLE -> Row(
-                    Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Could not get your location", Modifier.weight(1f))
-                    TextButton(onClick = onAllowLocation) { Text("Try again") }
-                }
-            }
-            // Pair each spot with its distance (if known) and sort by nearest.
-            val rows = spots
-                .map { spot -> spot to userLocation?.let { distanceToSpot(spot, it.first, it.second) } }
-                .let { list -> if (userLocation == null) list else list.sortedBy { it.second ?: Double.MAX_VALUE } }
-            LazyColumn(
-                Modifier.weight(1f),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(rows) { (spot, distance) ->
-                    Card(Modifier.fillMaxWidth().clickable { onSpotClick(spot.id) }) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(spot.name, style = MaterialTheme.typography.titleMedium)
-                                Text("${spot.location} • ${spot.noiseLevel}")
-                                if (distance != null) {
-                                    Text(
-                                        "${formatDistance(distance)} away",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                            if (spot.id in favouriteIds) {
-                                Text("♥", style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.primary)
-                            }
+                        if (spot.id in favouriteIds) {
+                            Text(
+                                "♥",
+                                modifier = Modifier.semantics { contentDescription = "Saved as favourite" },
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
@@ -165,7 +177,13 @@ fun DetailScreen(
             navigationIcon = { TextButton(onClick = onBack) { Text("Back") } }
         )
     }) { padding ->
-        Column(Modifier.padding(padding).padding(16.dp)) {
+        // verticalScroll lets the user reach the buttons and photo in landscape.
+        Column(
+            Modifier
+                .padding(padding)
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
             if (spot == null) {
                 Text("Sorry, that spot could not be found.")
             } else {
