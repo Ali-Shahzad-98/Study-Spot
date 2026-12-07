@@ -28,8 +28,8 @@ fun parseSpots(json: String): List<Spot> {
     }
 }
 
-/** Downloads spots.json (with timeouts so the app never hangs). */
-suspend fun fetchSpotsFromWeb(): List<Spot> = withContext(Dispatchers.IO) {
+/** Downloads spots.json as text (with timeouts so the app never hangs). */
+suspend fun fetchSpotsJson(): String = withContext(Dispatchers.IO) {
     val conn = URL(SPOTS_URL).openConnection() as HttpURLConnection
     conn.connectTimeout = 5000
     conn.readTimeout = 5000
@@ -37,8 +37,11 @@ suspend fun fetchSpotsFromWeb(): List<Spot> = withContext(Dispatchers.IO) {
         if (conn.responseCode != HttpURLConnection.HTTP_OK) {
             throw IOException("Server returned ${conn.responseCode}")
         }
-        parseSpots(conn.inputStream.bufferedReader().use { it.readText() })
+        conn.inputStream.bufferedReader().use { it.readText() }
     } finally {
         conn.disconnect()
     }
 }
+
+/** Downloads and parses spots.json. */
+suspend fun fetchSpotsFromWeb(): List<Spot> = parseSpots(fetchSpotsJson())
